@@ -1,0 +1,56 @@
+version: '3.9'
+
+services:
+  # 1. SERVICIUL FRONTEND (NGINX)
+  frontend:
+    image: nginx:1.23-alpine
+    container_name: frontend
+    # Expunem portul 80 din container la portul 8080 pe mașina gazdă
+    ports:
+      - "8080:80"
+    volumes:
+      # Montăm codul PHP
+      - ./site:/var/www/html
+      # Montăm fișierul de configurare Nginx
+      - ./nginx/default.conf:/etc/nginx/conf.d/default.conf
+    # Asigură că PHP-FPM pornește înainte ca Nginx să încerce să trimită cereri
+    depends_on:
+      - backend
+    networks:
+      - internal
+
+  # 2. SERVICIUL BACKEND (PHP-FPM)
+  backend:
+    # Folosim 'build' pentru a construi imaginea dintr-un Dockerfile
+    build:
+      context: ./php
+      dockerfile: Dockerfile
+    container_name: backend
+    volumes:
+      # Montăm codul PHP (necesar pentru execuție)
+      - ./site:/var/www/html
+    # PHP are nevoie de MariaDB pentru a se conecta
+    depends_on:
+      - database
+    networks:
+      - internal
+
+  # 3. SERVICIUL DATABASE (MARIADB)
+  database:
+    image: mariadb:10.5
+    container_name: database
+    restart: always
+    # Variabilele de mediu definesc datele de login și baza de date
+    environment:
+      MYSQL_ROOT_PASSWORD: root
+      MYSQL_DATABASE: testdb
+    volumes:
+      # Persistența datelor: stochează baza de date pe mașina gazdă
+      - ./db_data:/var/lib/mysql
+    networks:
+      - internal
+
+# DEFINIȚIA REȚELEI
+networks:
+  internal:
+    driver: bridge
